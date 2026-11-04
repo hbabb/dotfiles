@@ -6,13 +6,17 @@
 
 [user]
     name = "Heath Babb"
-    email = "hbabb@hey.com"
+    email = "hbabb@techsolvd.com"
 
 [signing]
     behavior = "drop"
     backend = "ssh"
     key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIADCsQIvGBdM+rnm16y1ziLKZhlytGSuryz1Q2G1wAsW"
+    backends.ssh.program = "/opt/1Password/op-ssh-sign"
     backends.ssh.allowed-signers = "~/.ssh/allowed_signers"
 
-[git]
-    sign-on-push = true
+    # [git]
+    # sign-on-push = true
+
+[revsets]
+    git-sign-on-push = "~signed() & mine()"  # IF there are issues with signing, remove ` & mine()`

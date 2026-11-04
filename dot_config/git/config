@@ -44,7 +44,7 @@
 
 [user]
 	name = Heath Babb
-	email = hbabb@hey.com
+	email = hbabb@techsolvd.com
 	signingkey = ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIADCsQIvGBdM+rnm16y1ziLKZhlytGSuryz1Q2G1wAsW
   # useConfigOnly = tree  # From my dotfiles
 

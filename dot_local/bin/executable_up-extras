@@ -48,16 +48,60 @@ else
   skip "uv tools" uv
 fi
 
-# cargo install: reinstalling a crate is a no-op when it's already current
+# cargo install: reinstall each crate from the source it was installed
+# from, as recorded in cargo's install metadata. Reinstalling is a no-op
+# when a registry or git crate is already current.
+crates_io='registry+https://github.com/rust-lang/crates.io-index'
+crates_io_sparse='sparse+https://index.crates.io/'
+
+update_crate() {
+  local name=$1 src=$2 url query
+  case $src in
+    "$crates_io" | "$crates_io_sparse")
+      run cargo install --locked "$name" ;;
+    registry+*)
+      run cargo install --locked --index "${src#registry+}" "$name" ;;
+    sparse+*)
+      run cargo install --locked --index "$src" "$name" ;;
+    git+*)
+      url=${src#git+}
+      url=${url%%#*}
+      query=
+      [[ $url == *\?* ]] && query=${url#*\?} && url=${url%%\?*}
+      case $query in
+        "") run cargo install --locked --git "$url" "$name" ;;
+        branch=*) run cargo install --locked --git "$url" --branch "${query#branch=}" "$name" ;;
+        *) echo "$name: pinned to ${query} in $url, leaving it alone" ;;
+      esac
+      ;;
+    path+file://*)
+      local dir=${src#path+file://}
+      if [[ -d $dir ]]; then
+        run cargo install --locked --path "$dir"
+      else
+        echo "$name: source folder $dir is gone, leaving it alone"
+      fi
+      ;;
+    *)
+      echo "$name: can't tell how to reinstall from '$src', leaving it alone" ;;
+  esac
+}
+
 if command -v cargo >/dev/null; then
   step "Update cargo-installed crates"
-  mapfile -t crates < <(cargo install --list | awk '/^[^ ].*:$/ { print $1 }')
-  if ((${#crates[@]})); then
-    for crate in "${crates[@]}"; do
-      run cargo install --locked "$crate"
-    done
-  else
+  manifest="${CARGO_HOME:-$HOME/.cargo}/.crates2.json"
+  if ! command -v jq >/dev/null; then
+    echo "jq not found, so cargo crates can't be read (skipped)"
+  elif [[ ! -f $manifest ]]; then
     echo "No crates installed"
+  else
+    # Keys look like "name version (source)"
+    mapfile -t installs < <(jq -r '.installs | keys[]' "$manifest")
+    ((${#installs[@]})) || echo "No crates installed"
+    for key in "${installs[@]}"; do
+      src=${key#*\(}
+      update_crate "${key%% *}" "${src%\)}"
+    done
   fi
 else
   skip "cargo-installed crates" cargo
@@ -80,8 +124,10 @@ if command -v go >/dev/null; then
     found=1
     echo "$(basename "$bin") <- $pkg@latest"
     if GOBIN="$scratch" go install "$pkg@latest"; then
-      # go names the binary after the last path element, skipping a /vN suffix
-      name=$(basename "${pkg%/v[0-9]*}")
+      # go names the binary after the last path element, unless that
+      # element is a major version (/v2), in which case the one before it
+      name=${pkg##*/}
+      [[ $name =~ ^v[0-9]+$ ]] && name=$(basename "${pkg%/*}")
       run install -m 755 "$scratch/$name" "$bin"
     else
       failed+=("go install $pkg@latest")

@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# =========================================================
+# up-extras: update the tools `omarchy update` doesn't cover
+# =========================================================
+# omarchy update already handles pacman, AUR (yay) and mise. This covers
+# the rest: Homebrew, rustup, uv tools, cargo installs and go installs.
+# Each step is skipped when its tool is missing, and a failed step doesn't
+# stop the others. It's a script rather than a shell function, so fish, zsh,
+# bash and nushell all run the same thing.
+
+set -uo pipefail
+
+failed=()
+
+step() { printf '\n\e[32m%s\e[0m\n' "$1"; }
+skip() { printf '\n\e[33m%s (skipped: %s not found)\e[0m\n' "$1" "$2"; }
+run() { "$@" || failed+=("$*"); }
+
+# Pick up mise's global tools (go, uv) even when this shell hasn't
+# activated mise
+if command -v mise >/dev/null; then
+  eval "$(cd ~ && mise env -s bash)"
+fi
+
+# Homebrew
+brew=$(command -v brew || echo /home/linuxbrew/.linuxbrew/bin/brew)
+if [[ -x $brew ]]; then
+  step "Update Homebrew packages"
+  run "$brew" update
+  run "$brew" upgrade
+else
+  skip "Homebrew" brew
+fi
+
+# Rust toolchain
+if command -v rustup >/dev/null; then
+  step "Update Rust toolchain"
+  run rustup update
+else
+  skip "Rust toolchain" rustup
+fi
+
+# uv tools
+if command -v uv >/dev/null; then
+  step "Update uv tools"
+  run uv tool upgrade --all
+else
+  skip "uv tools" uv
+fi
+
+# cargo install: reinstalling a crate is a no-op when it's already current
+if command -v cargo >/dev/null; then
+  step "Update cargo-installed crates"
+  mapfile -t crates < <(cargo install --list | awk '/^[^ ].*:$/ { print $1 }')
+  if ((${#crates[@]})); then
+    for crate in "${crates[@]}"; do
+      run cargo install --locked "$crate"
+    done
+  else
+    echo "No crates installed"
+  fi
+else
+  skip "cargo-installed crates" cargo
+fi
+
+# go install: rebuild each binary in GOBIN from the module path recorded
+# inside it. It's built in a scratch dir and copied back under its existing
+# name, so renamed binaries (like golangci-lint-v2) keep their names.
+if command -v go >/dev/null; then
+  step "Update go-installed binaries"
+  gobin=$(go env GOBIN)
+  [[ -n $gobin ]] || gobin="$(go env GOPATH)/bin"
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  found=0
+  for bin in "$gobin"/*; do
+    [[ -f $bin && -x $bin ]] || continue
+    pkg=$(go version -m "$bin" 2>/dev/null | awk '$1 == "path" { print $2; exit }')
+    [[ -n $pkg ]] || continue
+    found=1
+    echo "$(basename "$bin") <- $pkg@latest"
+    if GOBIN="$scratch" go install "$pkg@latest"; then
+      # go names the binary after the last path element, skipping a /vN suffix
+      name=$(basename "${pkg%/v[0-9]*}")
+      run install -m 755 "$scratch/$name" "$bin"
+    else
+      failed+=("go install $pkg@latest")
+    fi
+  done
+  ((found)) || echo "No go-installed binaries in $gobin"
+else
+  skip "go-installed binaries" go
+fi
+
+if ((${#failed[@]})); then
+  printf '\n\e[31mThese steps failed:\e[0m\n'
+  printf '  %s\n' "${failed[@]}"
+  exit 1
+fi
+
+printf '\n\e[32mAll extras up to date.\e[0m\n'

@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# =========================================================
+# up-extras: update the tools `omarchy update` doesn't cover
+# =========================================================
+# omarchy update already handles pacman, AUR (yay) and mise. This covers
+# the rest: Homebrew, rustup, uv tools, cargo installs and go installs.
+# Each step is skipped when its tool is missing, and a failed step doesn't
+# stop the others. It's a script rather than a shell function, so fish, zsh,
+# bash and nushell all run the same thing.
+
+set -uo pipefail
+
+failed=()
+
+step() { printf '\n\e[32m%s\e[0m\n' "$1"; }
+skip() { printf '\n\e[33m%s (skipped: %s not found)\e[0m\n' "$1" "$2"; }
+run() { "$@" || failed+=("$*"); }
+
+# Pick up mise's global tools (go, uv) even when this shell hasn't
+# activated mise
+if command -v mise >/dev/null; then
+  eval "$(cd ~ && mise env -s bash)"
+fi
+
+# Homebrew
+brew=$(command -v brew || echo /home/linuxbrew/.linuxbrew/bin/brew)
+if [[ -x $brew ]]; then
+  step "Update Homebrew packages"
+  run "$brew" update
+  run "$brew" upgrade
+else
+  skip "Homebrew" brew
+fi
+
+# Rust toolchain
+if command -v rustup >/dev/null; then
+  step "Update Rust toolchain"
+  run rustup update
+else
+  skip "Rust toolchain" rustup
+fi
+
+# uv tools
+if command -v uv >/dev/null; then
+  step "Update uv tools"
+  run uv tool upgrade --all
+else
+  skip "uv tools" uv
+fi
+
+# cargo install: reinstall each crate the way it was installed (same
+# source and feature selection), as recorded in cargo's install record.
+# Reinstalling is a no-op when a registry or git crate is already current.
+crates_io='registry+https://github.com/rust-lang/crates.io-index'
+crates_io_sparse='sparse+https://index.crates.io/'
+
+# Where `cargo install` puts things: CARGO_INSTALL_ROOT, then install.root
+# from cargo's config files, then CARGO_HOME. Config files are looked up
+# the way cargo does when run from $HOME, and a relative install.root is
+# relative to the folder holding the .cargo folder.
+cargo_install_root() {
+  local cargo_home=${CARGO_HOME:-$HOME/.cargo} root=
+  if [[ -n ${CARGO_INSTALL_ROOT:-} ]]; then
+    echo "$CARGO_INSTALL_ROOT"
+    return
+  fi
+  if command -v python3 >/dev/null; then
+    root=$(python3 -I - "$HOME" "$cargo_home" <<'EOF'
+import os, sys, tomllib
+start, cargo_home = sys.argv[1], sys.argv[2]
+dirs, d = [], os.path.abspath(start)
+while True:
+    dirs.append(os.path.join(d, ".cargo"))
+    if d == os.path.dirname(d):
+        break
+    d = os.path.dirname(d)
+dirs.append(cargo_home)
+for cargo_dir in dirs:
+    for name in ("config.toml", "config"):
+        path = os.path.join(cargo_dir, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, "rb") as f:
+            root = tomllib.load(f).get("install", {}).get("root")
+        if root:
+            print(os.path.join(os.path.dirname(os.path.abspath(cargo_dir)), os.path.expanduser(root)))
+            sys.exit()
+        break
+EOF
+    ) || return 1
+  fi
+  echo "${root:-$cargo_home}"
+}
+
+# $1 name, $2 source, $3 comma-separated features, $4 all_features,
+# $5 no_default_features, $6 space-separated programs (bins) it installed
+update_crate() {
+  local name=$1 src=$2 url query dir bin
+  local -a opts=(--locked)
+  [[ -n $3 ]] && opts+=(--features "$3")
+  [[ $4 == true ]] && opts+=(--all-features)
+  [[ $5 == true ]] && opts+=(--no-default-features)
+  # Only reinstall the programs that are installed now. Cargo doesn't record
+  # whether --bin was used, so this also skips programs a newer version adds,
+  # and a renamed or removed program makes this crate's update fail (shown
+  # in the failed steps at the end) rather than silently installing more.
+  for bin in $6; do
+    opts+=(--bin "$bin")
+  done
+  case $src in
+    "$crates_io" | "$crates_io_sparse")
+      run cargo install "${opts[@]}" "$name" ;;
+    registry+*)
+      run cargo install "${opts[@]}" --index "${src#registry+}" "$name" ;;
+    sparse+*)
+      run cargo install "${opts[@]}" --index "$src" "$name" ;;
+    git+*)
+      url=${src#git+}
+      url=${url%%#*}
+      query=
+      [[ $url == *\?* ]] && query=${url#*\?} && url=${url%%\?*}
+      case $query in
+        "") run cargo install "${opts[@]}" --git "$url" "$name" ;;
+        branch=*) run cargo install "${opts[@]}" --git "$url" --branch "${query#branch=}" "$name" ;;
+        *) echo "$name: pinned to ${query} in $url, leaving it alone" ;;
+      esac
+      ;;
+    path+file://*)
+      # Cargo stores the folder as a URL, so decode %20 and friends
+      dir=${src#path+file://}
+      dir=$(printf '%b' "${dir//%/\\x}")
+      if [[ -d $dir ]]; then
+        run cargo install "${opts[@]}" --path "$dir"
+      else
+        echo "$name: source folder $dir is gone, leaving it alone"
+      fi
+      ;;
+    *)
+      echo "$name: can't tell how to reinstall from '$src', leaving it alone" ;;
+  esac
+}
+
+update_crates() {
+  local root manifest listing records name src features all_features no_default key
+  if ! command -v jq >/dev/null; then
+    echo "jq not found, so cargo's install record can't be read (skipped)"
+    return
+  fi
+  if ! root=$(cargo_install_root); then
+    failed+=("find cargo's install folder")
+    return
+  fi
+  manifest="$root/.crates2.json"
+  if [[ ! -f $manifest ]]; then
+    # No record is only fine when cargo agrees nothing is installed
+    if ! listing=$(cargo install --list); then
+      failed+=("cargo install --list")
+    elif [[ -n $listing ]]; then
+      echo "cargo lists installed crates, but there's no install record at $manifest" >&2
+      failed+=("read $manifest")
+    else
+      echo "No crates installed"
+    fi
+    return
+  fi
+  if ! jq -e '.installs | type == "object"' "$manifest" >/dev/null 2>&1; then
+    echo "Couldn't read cargo's install record at $manifest" >&2
+    failed+=("read $manifest")
+    return
+  fi
+  # One line per install, fields split by the unit separator (\x1f), since
+  # read would merge the empty fields of tab-separated lines:
+  # "name version (source)", features, all_features, no_default_features,
+  # bins
+  if ! records=$(jq -r '.installs | to_entries[]
+      | [.key, (.value.features // [] | join(",")),
+         (.value.all_features // false | tostring),
+         (.value.no_default_features // false | tostring),
+         (.value.bins // [] | join(" "))]
+      | join("\u001f")' "$manifest"); then
+    failed+=("read $manifest")
+    return
+  fi
+  if [[ -z $records ]]; then
+    echo "No crates installed"
+    return
+  fi
+  while IFS=$'\x1f' read -r key features all_features no_default bins; do
+    name=${key%% *}
+    src=${key#*\(}
+    update_crate "$name" "${src%\)}" "$features" "$all_features" "$no_default" "$bins"
+  done <<<"$records"
+}
+
+if command -v cargo >/dev/null; then
+  step "Update cargo-installed crates"
+  update_crates
+else
+  skip "cargo-installed crates" cargo
+fi
+
+# go install: rebuild each binary in GOBIN from the module path recorded
+# inside it. It's built in a scratch dir and copied back under its existing
+# name, so renamed binaries (like golangci-lint-v2) keep their names.
+if command -v go >/dev/null; then
+  step "Update go-installed binaries"
+  gobin=$(go env GOBIN)
+  [[ -n $gobin ]] || gobin="$(go env GOPATH)/bin"
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  found=0
+  for bin in "$gobin"/*; do
+    [[ -f $bin && -x $bin ]] || continue
+    pkg=$(go version -m "$bin" 2>/dev/null | awk '$1 == "path" { print $2; exit }')
+    [[ -n $pkg ]] || continue
+    found=1
+    echo "$(basename "$bin") <- $pkg@latest"
+    if GOBIN="$scratch" go install "$pkg@latest"; then
+      # go names the binary after the last path element, unless that
+      # element is a major version (/v2), in which case the one before it
+      name=${pkg##*/}
+      [[ $name =~ ^v[0-9]+$ ]] && name=$(basename "${pkg%/*}")
+      run install -m 755 "$scratch/$name" "$bin"
+    else
+      failed+=("go install $pkg@latest")
+    fi
+  done
+  ((found)) || echo "No go-installed binaries in $gobin"
+else
+  skip "go-installed binaries" go
+fi
+
+if ((${#failed[@]})); then
+  printf '\n\e[31mThese steps failed:\e[0m\n'
+  printf '  %s\n' "${failed[@]}"
+  exit 1
+fi
+
+printf '\n\e[32mAll extras up to date.\e[0m\n'

@@ -48,36 +48,82 @@ else
   skip "uv tools" uv
 fi
 
-# cargo install: reinstall each crate from the source it was installed
-# from, as recorded in cargo's install metadata. Reinstalling is a no-op
-# when a registry or git crate is already current.
+# cargo install: reinstall each crate the way it was installed (same
+# source and feature selection), as recorded in cargo's install record.
+# Reinstalling is a no-op when a registry or git crate is already current.
 crates_io='registry+https://github.com/rust-lang/crates.io-index'
 crates_io_sparse='sparse+https://index.crates.io/'
 
+# Where `cargo install` puts things: CARGO_INSTALL_ROOT, then install.root
+# from cargo's config files, then CARGO_HOME. Config files are looked up
+# the way cargo does when run from $HOME, and a relative install.root is
+# relative to the folder holding the .cargo folder.
+cargo_install_root() {
+  local cargo_home=${CARGO_HOME:-$HOME/.cargo} root=
+  if [[ -n ${CARGO_INSTALL_ROOT:-} ]]; then
+    echo "$CARGO_INSTALL_ROOT"
+    return
+  fi
+  if command -v python3 >/dev/null; then
+    root=$(python3 -I - "$HOME" "$cargo_home" <<'EOF'
+import os, sys, tomllib
+start, cargo_home = sys.argv[1], sys.argv[2]
+dirs, d = [], os.path.abspath(start)
+while True:
+    dirs.append(os.path.join(d, ".cargo"))
+    if d == os.path.dirname(d):
+        break
+    d = os.path.dirname(d)
+dirs.append(cargo_home)
+for cargo_dir in dirs:
+    for name in ("config.toml", "config"):
+        path = os.path.join(cargo_dir, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, "rb") as f:
+            root = tomllib.load(f).get("install", {}).get("root")
+        if root:
+            print(os.path.join(os.path.dirname(os.path.abspath(cargo_dir)), os.path.expanduser(root)))
+            sys.exit()
+        break
+EOF
+    ) || return 1
+  fi
+  echo "${root:-$cargo_home}"
+}
+
+# $1 name, $2 source, $3 comma-separated features, $4 all_features,
+# $5 no_default_features
 update_crate() {
-  local name=$1 src=$2 url query
+  local name=$1 src=$2 url query dir
+  local -a opts=(--locked)
+  [[ -n $3 ]] && opts+=(--features "$3")
+  [[ $4 == true ]] && opts+=(--all-features)
+  [[ $5 == true ]] && opts+=(--no-default-features)
   case $src in
     "$crates_io" | "$crates_io_sparse")
-      run cargo install --locked "$name" ;;
+      run cargo install "${opts[@]}" "$name" ;;
     registry+*)
-      run cargo install --locked --index "${src#registry+}" "$name" ;;
+      run cargo install "${opts[@]}" --index "${src#registry+}" "$name" ;;
     sparse+*)
-      run cargo install --locked --index "$src" "$name" ;;
+      run cargo install "${opts[@]}" --index "$src" "$name" ;;
     git+*)
       url=${src#git+}
       url=${url%%#*}
       query=
       [[ $url == *\?* ]] && query=${url#*\?} && url=${url%%\?*}
       case $query in
-        "") run cargo install --locked --git "$url" "$name" ;;
-        branch=*) run cargo install --locked --git "$url" --branch "${query#branch=}" "$name" ;;
+        "") run cargo install "${opts[@]}" --git "$url" "$name" ;;
+        branch=*) run cargo install "${opts[@]}" --git "$url" --branch "${query#branch=}" "$name" ;;
         *) echo "$name: pinned to ${query} in $url, leaving it alone" ;;
       esac
       ;;
     path+file://*)
-      local dir=${src#path+file://}
+      # Cargo stores the folder as a URL, so decode %20 and friends
+      dir=${src#path+file://}
+      dir=$(printf '%b' "${dir//%/\\x}")
       if [[ -d $dir ]]; then
-        run cargo install --locked --path "$dir"
+        run cargo install "${opts[@]}" --path "$dir"
       else
         echo "$name: source folder $dir is gone, leaving it alone"
       fi
@@ -87,22 +133,59 @@ update_crate() {
   esac
 }
 
+update_crates() {
+  local root manifest listing records name src features all_features no_default key
+  if ! command -v jq >/dev/null; then
+    echo "jq not found, so cargo's install record can't be read (skipped)"
+    return
+  fi
+  if ! root=$(cargo_install_root); then
+    failed+=("find cargo's install folder")
+    return
+  fi
+  manifest="$root/.crates2.json"
+  if [[ ! -f $manifest ]]; then
+    # No record is only fine when cargo agrees nothing is installed
+    if ! listing=$(cargo install --list); then
+      failed+=("cargo install --list")
+    elif [[ -n $listing ]]; then
+      echo "cargo lists installed crates, but there's no install record at $manifest" >&2
+      failed+=("read $manifest")
+    else
+      echo "No crates installed"
+    fi
+    return
+  fi
+  if ! jq -e '.installs | type == "object"' "$manifest" >/dev/null 2>&1; then
+    echo "Couldn't read cargo's install record at $manifest" >&2
+    failed+=("read $manifest")
+    return
+  fi
+  # One line per install, fields split by the unit separator (\x1f), since
+  # read would merge the empty fields of tab-separated lines:
+  # "name version (source)", features, all_features, no_default_features
+  if ! records=$(jq -r '.installs | to_entries[]
+      | [.key, (.value.features // [] | join(",")),
+         (.value.all_features // false | tostring),
+         (.value.no_default_features // false | tostring)]
+      | join("\u001f")' "$manifest"); then
+    failed+=("read $manifest")
+    return
+  fi
+  if [[ -z $records ]]; then
+    echo "No crates installed"
+    return
+  fi
+  while IFS=$'\x1f' read -r key features all_features no_default; do
+    name=${key%% *}
+    src=${key#*\(}
+    update_crate "$name" "${src%\)}" "$features" "$all_features" "$no_default"
+  done <<<"$records"
+}
+
 if command -v cargo >/dev/null; then
   step "Update cargo-installed crates"
-  manifest="${CARGO_HOME:-$HOME/.cargo}/.crates2.json"
-  if ! command -v jq >/dev/null; then
-    echo "jq not found, so cargo crates can't be read (skipped)"
-  elif [[ ! -f $manifest ]]; then
-    echo "No crates installed"
-  else
-    # Keys look like "name version (source)"
-    mapfile -t installs < <(jq -r '.installs | keys[]' "$manifest")
-    ((${#installs[@]})) || echo "No crates installed"
-    for key in "${installs[@]}"; do
-      src=${key#*\(}
-      update_crate "${key%% *}" "${src%\)}"
-    done
-  fi
+  update_crates
 else
   skip "cargo-installed crates" cargo
 fi

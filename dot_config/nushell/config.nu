@@ -1,4 +1,9 @@
-source "~/.cargo/env.nu"
+# Rust (cargo) binaries. `source` needs its file to exist when the config is
+# parsed, so add the folder directly, and only when Rust is installed.
+if ('~/.cargo/bin' | path expand | path exists) {
+    use std/util "path add"
+    path add '~/.cargo/bin'
+}
 
 # Homebrew (brew shellenv has no nushell output, so set it up by hand)
 if ('/home/linuxbrew/.linuxbrew/bin/brew' | path exists) {

@@ -22,6 +22,8 @@ if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
 	eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv bash)"
 fi
 
-. "$HOME/.atuin/bin/env"
-eval "$(atuin init bash)"
-. "$HOME/.cargo/env"
+[[ -f "$HOME/.atuin/bin/env" ]] && . "$HOME/.atuin/bin/env"
+if command -v atuin &>/dev/null; then
+	eval "$(atuin init bash)"
+fi
+[[ -f "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"

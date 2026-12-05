@@ -199,33 +199,46 @@ else
   skip "cargo-installed crates" cargo
 fi
 
-# go install: rebuild each binary in GOBIN from the module path recorded
+# go install: rebuild each go-installed binary from the module path recorded
 # inside it. It's built in a scratch dir and copied back under its existing
 # name, so renamed binaries (like golangci-lint-v2) keep their names.
+#
+# Both GOBIN and GOPATH/bin are checked: mise points GOBIN at its own Go
+# folder, which holds go and gofmt, while older installs live in ~/go/bin.
+# Go's own programs (paths like cmd/go, with no domain) are skipped, since
+# go install refuses standard library packages.
 if command -v go >/dev/null; then
   step "Update go-installed binaries"
-  gobin=$(go env GOBIN)
-  [[ -n $gobin ]] || gobin="$(go env GOPATH)/bin"
+  gopath=$(go env GOPATH)
+  gobins=()
+  for dir in "$(go env GOBIN)" "${gopath%%:*}/bin"; do
+    [[ -n $dir && -d $dir ]] || continue
+    dir=$(realpath "$dir")
+    [[ " ${gobins[*]} " == *" $dir "* ]] || gobins+=("$dir")
+  done
   scratch=$(mktemp -d)
   trap 'rm -rf "$scratch"' EXIT
   found=0
-  for bin in "$gobin"/*; do
-    [[ -f $bin && -x $bin ]] || continue
-    pkg=$(go version -m "$bin" 2>/dev/null | awk '$1 == "path" { print $2; exit }')
-    [[ -n $pkg ]] || continue
-    found=1
-    echo "$(basename "$bin") <- $pkg@latest"
-    if GOBIN="$scratch" go install "$pkg@latest"; then
-      # go names the binary after the last path element, unless that
-      # element is a major version (/v2), in which case the one before it
-      name=${pkg##*/}
-      [[ $name =~ ^v[0-9]+$ ]] && name=$(basename "${pkg%/*}")
-      run install -m 755 "$scratch/$name" "$bin"
-    else
-      failed+=("go install $pkg@latest")
-    fi
+  for dir in "${gobins[@]}"; do
+    for bin in "$dir"/*; do
+      [[ -f $bin && -x $bin ]] || continue
+      pkg=$(go version -m "$bin" 2>/dev/null | awk '$1 == "path" { print $2; exit }')
+      [[ -n $pkg ]] || continue
+      [[ ${pkg%%/*} == *.* ]] || continue
+      found=1
+      echo "$(basename "$bin") <- $pkg@latest"
+      if GOBIN="$scratch" go install "$pkg@latest"; then
+        # go names the binary after the last path element, unless that
+        # element is a major version (/v2), in which case the one before it
+        name=${pkg##*/}
+        [[ $name =~ ^v[0-9]+$ ]] && name=$(basename "${pkg%/*}")
+        run install -m 755 "$scratch/$name" "$bin"
+      else
+        failed+=("go install $pkg@latest")
+      fi
+    done
   done
-  ((found)) || echo "No go-installed binaries in $gobin"
+  ((found)) || echo "No go-installed binaries in ${gobins[*]:-GOBIN or GOPATH/bin}"
 else
   skip "go-installed binaries" go
 fi

@@ -146,7 +146,6 @@ Language servers are set up with Neovim's own `vim.lsp.config` / `vim.lsp.enable
 | Flask / Jinja templates       | the HTML servers above, for `.html` templates | djlint                                            |
 | Rust                          | rust-analyzer (via rustaceanvim)              | rustfmt                                           |
 | C / C++                       | clangd                                        | cpplint, clang-format                             |
-| R                             | r_language_server                             | lintr, styler (R packages)                        |
 | Ruby                          | ruby_lsp                                      | ruby_lsp                                          |
 | Lua                           | lua_ls + lazydev                              | luacheck, stylua                                  |
 | Bash, Fish, Nushell           | bashls, fish_lsp, nushell                     | shellcheck, shfmt, fish_indent                    |
@@ -220,7 +219,6 @@ This folder is managed by chezmoi, so the real copy lives in `~/.local/share/che
 - **`lazygit`** (optional), for `<leader>gg`. Omarchy includes it.
 - **An Obsidian notes folder** (optional) at the path set in `plugins/coding/obsidian-nvim.lua`. Without it, obsidian.nvim stays off.
 - **`yazi`** for `<leader>y`, and **`fd`** for venv-selector.
-- **R** installed, for the R language server.
 
 ---
 

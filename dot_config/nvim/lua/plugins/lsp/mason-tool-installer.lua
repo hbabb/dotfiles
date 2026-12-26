@@ -6,12 +6,9 @@
 --   > github : https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim
 -- ================================================================================================
 
--- R and Ruby servers need R / Ruby on the machine, so they're only installed where those exist
+-- Install the Ruby server only when Ruby is available.
 local function optional_tools()
   local tools = {}
-  if vim.fn.executable("R") == 1 then
-    table.insert(tools, "r-languageserver")
-  end
   if vim.fn.executable("ruby") == 1 then
     table.insert(tools, "ruby-lsp")
   end
@@ -29,7 +26,7 @@ return {
       -- Lua (your Neovim config)
       "lua-language-server",
       "stylua",
-      "luacheck",
+      -- "luacheck",
 
       -- Go
       "gopls",
@@ -88,6 +85,20 @@ return {
       -- Docker
       "dockerfile-language-server",
       "hadolint",
+
+      -- Rust
+      "rust-analyzer",
+      "codelldb",
+
+      -- JavaScript / TypeScript debugger
+      "js-debug-adapter",
+
+      -- Nix
+      "nil",
+      "nixfmt",
+
+      -- QML / Qt
+      "qmlls",
     }, optional_tools()),
     auto_update = true, -- update listed tools when a new version is out
     run_on_start = true, -- check every time Neovim starts

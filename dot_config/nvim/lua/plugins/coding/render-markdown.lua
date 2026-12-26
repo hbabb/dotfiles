@@ -14,10 +14,10 @@ return {
     "nvim-treesitter/nvim-treesitter",
     "nvim-mini/mini.icons",
   },
-  ft = { "markdown", "rmd" },
+  ft = { "markdown" },
   opts = {
     preset = "obsidian", -- keep drawing in every mode (normal, insert, visual), like Obsidian
-    file_types = { "markdown", "rmd" }, -- markdown and R Markdown
+    file_types = { "markdown" },
     completions = { lsp = { enabled = true } }, -- blink.cmp suggests callouts and checkboxes
   },
 }

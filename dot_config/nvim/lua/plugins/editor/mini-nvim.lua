@@ -27,28 +27,11 @@ return {
       },
     },
   },
-  { "nvim-mini/mini.cursorword", version = "*", opts = {} },
+
   -- CONFLICT: LazyVim uses snacks indent/scope ([i ]i ii ai), which these keys collide with
   -- { "nvim-mini/mini.indentscope", version = "*", opts = {} },
   { "nvim-mini/mini.pairs", version = "*", opts = {} },
-  {
-    "nvim-mini/mini.trailspace",
-    version = "*",
-    opts = {},
-    init = function()
-      -- The snacks dashboard pads its lines with spaces, which trailspace paints red.
-      -- Turn trailspace off on the dashboard.
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "SnacksDashboardOpened",
-        callback = function(ev)
-          vim.b[ev.buf].minitrailspace_disable = true
-          vim.schedule(function()
-            pcall(MiniTrailspace.unhighlight)
-          end)
-        end,
-      })
-    end,
-  },
+
   -- CONFLICT: LazyVim uses noice + snacks notifier for notifications
   -- { "nvim-mini/mini.notify", version = "*", opts = {} },
 }

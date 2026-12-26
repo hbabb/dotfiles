@@ -1,0 +1,34 @@
+local colorscheme = "palenight"
+
+vim.api.nvim_create_autocmd("User", {
+  pattern = "LazyDone",
+  once = true,
+  nested = true,
+  callback = function()
+    vim.cmd.colorscheme(colorscheme)
+  end,
+})
+
+return {
+  {
+    "folke/tokyonight.nvim",
+    lazy = true,
+    opts = {},
+  },
+  {
+    "catppuccin/nvim",
+    name = "catppuccin",
+    lazy = true,
+    opts = {},
+  },
+  {
+    "drewtempelmeyer/palenight.vim",
+    name = "palenight",
+    lazy = false,
+    priority = 1000,
+    config = function()
+      vim.opt.termguicolors = true
+      vim.opt.background = "dark"
+    end,
+  },
+}

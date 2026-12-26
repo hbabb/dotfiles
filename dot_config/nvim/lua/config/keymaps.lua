@@ -9,6 +9,15 @@ vim.keymap.set("n", "<leader>rc", function()
   vim.cmd.edit(require("utils.config_dir")() .. "/init.lua")
 end, { desc = "Edit config" })
 
+-- Explorer as Netrw
+vim.keymap.set("n", "<leader>E", "<cmd>Explore<cr>", {
+  desc = "File Explore (Netrw)",
+})
+
+vim.keymap.set("n", "<leader>e", function()
+  vim.cmd("Explore" .. vim.fn.fnameescape(require("utils.root")()))
+end, { desc = "Files Explore (Project Root)" })
+
 -- CONFLICT: LazyVim sets j/k (LazyVim section below)
 -- vim.keymap.set("n", "j", function()
 --   return vim.v.count == 0 and "gj" or "j"
@@ -280,18 +289,6 @@ if vim.fn.executable("lazygit") == 1 then
   end, { desc = "Lazygit (cwd)" })
 end
 
-map("n", "<leader>gL", function()
-  Snacks.picker.git_log()
-end, { desc = "Git Log (cwd)" })
-map("n", "<leader>gb", function()
-  Snacks.picker.git_log_line()
-end, { desc = "Git Blame Line" })
-map("n", "<leader>gf", function()
-  Snacks.picker.git_log_file()
-end, { desc = "Git Current File History" })
-map("n", "<leader>gl", function()
-  Snacks.picker.git_log({ cwd = root() })
-end, { desc = "Git Log" })
 map({ "n", "x" }, "<leader>gB", function()
   Snacks.gitbrowse()
 end, { desc = "Git Browse (open)" })

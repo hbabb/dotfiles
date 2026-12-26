@@ -53,13 +53,5 @@ require("lazy").setup({
     { import = plugins_dir .. ".lsp" },
     { import = plugins_dir .. ".debug" },
   },
-  performance = {
-    rtp = {
-      disabled_plugins = {
-        "netrw",
-        "netrwPlugin",
-      },
-    },
-  },
   checker = { enabled = true },
 })

@@ -9,6 +9,7 @@
 return function(capabilities)
   vim.lsp.config("yamlls", {
     capabilities = capabilities,
+    filetypes = { "yaml" },
     settings = {
       yaml = {
         schemas = {

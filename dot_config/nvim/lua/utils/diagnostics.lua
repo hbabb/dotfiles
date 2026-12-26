@@ -16,9 +16,16 @@ local diagnostic_signs = {
 
 M.setup = function()
   vim.diagnostic.config({
-    virtual_text = { -- show the message at the end of the line
-      source = "if_many",
+    -- virtual_text = { -- show the message at the end of the line
+    --   source = "if_many",
+    --   current_line = true,
+    --   overflow = "wrap",
+    -- },
+    virtual_text = false,
+    virtual_lines = {
       current_line = true,
+      source = "if_many",
+      overflow = "wrap",
     },
     severity_sort = true, -- errors win over warnings when a line has both
     float = {

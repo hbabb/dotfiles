@@ -14,6 +14,7 @@ return {
   config = function()
     local treesitter = require("nvim-treesitter")
     treesitter.setup({})
+
     local ensure_installed = {
       -- Go
       "go",
@@ -23,18 +24,17 @@ return {
       "templ",
       -- Python
       "python",
-      "htmldjango", -- Django-style templates
-      "jinja", -- Flask templates
+      "htmldjango",
+      "jinja",
       -- TypeScript / JavaScript / web
       "javascript",
       "typescript",
-      "tsx", -- React .tsx files
+      "tsx",
       "html",
       "css",
       "svelte",
       "vue",
-      -- R, Ruby, C / C++, Rust
-      "r",
+      -- Ruby, C / C++, Rust
       "ruby",
       "c",
       "cpp",
@@ -49,38 +49,49 @@ return {
       "json",
       "yaml",
       "toml",
+      "nix",
       "dockerfile",
       -- Neovim config and notes
       "lua",
       "markdown",
       "markdown_inline",
+      -- HTTP / API
+      "hurl",
+      -- QML / Qt
+      "qmljs",
     }
 
-    local config = require("nvim-treesitter.config")
-    local already_installed = config.get_installed()
-    local parsers_to_install = {}
+    local parsers = treesitter.get_installed("parsers")
+    local queries = treesitter.get_installed("queries")
+    local missing = {}
 
-    for _, parser in ipairs(ensure_installed) do
-      if not vim.tbl_contains(already_installed, parser) then
-        table.insert(parsers_to_install, parser)
+    for _, lang in ipairs(ensure_installed) do
+      if not vim.tbl_contains(parsers, lang) or not vim.tbl_contains(queries, lang) then
+        table.insert(missing, lang)
       end
     end
 
-    if #parsers_to_install > 0 then
-      treesitter.install(parsers_to_install)
+    if #missing > 0 then
+      treesitter.install(missing, { force = true }):wait(300000)
     end
 
     local group = vim.api.nvim_create_augroup("TreeSitterConfig", { clear = true })
+
     vim.api.nvim_create_autocmd("FileType", {
       group = group,
       callback = function(args)
         if
           vim.list_contains(
-            treesitter.get_installed(),
+            treesitter.get_installed("parsers"),
             vim.treesitter.language.get_lang(args.match)
           )
         then
           vim.treesitter.start(args.buf)
+
+          if args.match == "nix" then
+            vim.bo[args.buf].smartindent = false
+            vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
         end
       end,
     })

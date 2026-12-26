@@ -28,6 +28,6 @@ return {
     workspaces = {
       { name = "Notes", path = vault },
     },
-    picker = { name = "snacks.picker" },
+    picker = { name = "telescope.nvim" },
   },
 }

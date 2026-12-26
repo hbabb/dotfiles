@@ -46,6 +46,15 @@ return {
   priority = 1000,
   lazy = false,
   opts = {
+    zen = {
+      toggles = {
+        dim = true,
+      },
+      win = {
+        width = 0.60,
+      },
+    },
+    dim = {},
     bigfile = { enabled = true },
     quickfile = { enabled = true },
     indent = { enabled = true },
@@ -55,31 +64,64 @@ return {
     scroll = { enabled = false }, -- Omarchy turns scroll animation off (LazyVim: true)
     statuscolumn = { enabled = false },
     words = { enabled = true },
-    explorer = {},
+    explorer = {
+      enabled = false,
+      replace_netrw = false,
+    },
     dashboard = {
+      enabled = false,
       preset = {
         header = table.concat(logo, "\n"),
-        -- stylua: ignore
         keys = {
-          { icon = "\u{f002} ",  key = "f", desc = "Find File",       action = ":lua Snacks.picker.files({ cwd = require('utils.root')() })" },
-          { icon = "\u{f15b} ",  key = "n", desc = "New File",        action = ":ene | startinsert" },
-          { icon = "\u{f502} ",  key = "p", desc = "Projects",        action = ":lua Snacks.picker.projects()" },
-          { icon = "\u{f022} ",  key = "g", desc = "Find Text",       action = ":lua Snacks.picker.grep({ cwd = require('utils.root')() })" },
-          { icon = "\u{f0c5} ",  key = "r", desc = "Recent Files",    action = ":lua Snacks.picker.recent()" },
-          { icon = "\u{f423} ",  key = "c", desc = "Config",          action = ":lua Snacks.picker.files({ cwd = require('utils.config_dir')() })" },
-          { icon = "\u{e348} ",  key = "s", desc = "Restore Session", section = "session" },
-          { icon = "\u{f04b2} ", key = "l", desc = "Lazy",            action = ":Lazy" },
-          { icon = "\u{f426} ",  key = "q", desc = "Quit",            action = ":qa" },
+          {
+            icon = "\u{f002} ",
+            key = "f",
+            desc = "Find File",
+            action = ":lua Snacks.picker.files({ cwd = require('utils.root')() })",
+          },
+          {
+            icon = "\u{f15b} ",
+            key = "n",
+            desc = "New File",
+            action = ":ene | startinsert",
+          },
+          {
+            icon = "\u{f502} ",
+            key = "p",
+            desc = "Projects",
+            action = ":lua Snacks.picker.projects()",
+          },
+          {
+            icon = "\u{f022} ",
+            key = "g",
+            desc = "Find Text",
+            action = ":lua Snacks.picker.grep({ cwd = require('utils.root')() })",
+          },
+          {
+            icon = "\u{f0c5} ",
+            key = "r",
+            desc = "Recent Files",
+            action = ":lua Snacks.picker.recent()",
+          },
+          {
+            icon = "\u{f423} ",
+            key = "c",
+            desc = "Config",
+            action = ":lua Snacks.picker.files({ cwd = require('utils.config_dir')() })",
+          },
+          { icon = "\u{e348} ", key = "s", desc = "Restore Session", section = "session" },
+          { icon = "\u{f04b2} ", key = "l", desc = "Lazy", action = ":Lazy" },
+          { icon = "\u{f426} ", key = "q", desc = "Quit", action = ":qa" },
         },
       },
     },
     picker = {
+      enabled = false,
       -- show hidden files (dotfiles) in the file finder, text search and explorer.
       -- .gitignore'd files stay hidden, and the explorer skips the .git folder.
       sources = {
         files = { hidden = true },
         grep = { hidden = true },
-        explorer = { hidden = true, exclude = { ".git" } },
       },
       win = {
         input = {
@@ -135,80 +177,415 @@ return {
     },
   },
   config = function(_, opts)
-    local notify = vim.notify
+    -- local notify = vim.notify
     require("snacks").setup(opts)
     -- let noice.nvim take over vim.notify (same as LazyVim)
-    vim.notify = notify
+    -- vim.notify = notify
   end,
-  -- stylua: ignore
   keys = {
+    -- Zen
+    {
+      "<leader>z",
+      function()
+        Snacks.zen()
+      end,
+      desc = "Toggle Zen Mode",
+    },
     -- scratch / profiler
-    { "<leader>.",       function() Snacks.scratch() end,                                          desc = "Toggle Scratch Buffer" },
-    { "<leader>S",       function() Snacks.scratch.select() end,                                   desc = "Select Scratch Buffer" },
-    { "<leader>dps",     function() Snacks.profiler.scratch() end,                                 desc = "Profiler Scratch Buffer" },
+    {
+      "<leader>.",
+      function()
+        Snacks.scratch()
+      end,
+      desc = "Toggle Scratch Buffer",
+    },
+    {
+      "<leader>S",
+      function()
+        Snacks.scratch.select()
+      end,
+      desc = "Select Scratch Buffer",
+    },
+    {
+      "<leader>dps",
+      function()
+        Snacks.profiler.scratch()
+      end,
+      desc = "Profiler Scratch Buffer",
+    },
     -- notifications
-    { "<leader>n",       function() Snacks.picker.notifications() end,                             desc = "Notification History" },
-    { "<leader>un",      function() Snacks.notifier.hide() end,                                    desc = "Dismiss All Notifications" },
-    -- explorer
-    { "<leader>fe",      function() Snacks.explorer({ cwd = root() }) end,                         desc = "Explorer Snacks (root dir)" },
-    { "<leader>fE",      function() Snacks.explorer() end,                                         desc = "Explorer Snacks (cwd)" },
-    { "<leader>e",       "<leader>fe",                                                             desc = "Explorer Snacks (root dir)",          remap = true },
-    { "<leader>E",       "<leader>fE",                                                             desc = "Explorer Snacks (cwd)",               remap = true },
+    {
+      "<leader>n",
+      function()
+        -- Snacks.picker.notifications()
+        Snacks.notifier.show_history()
+      end,
+      desc = "Notification History",
+    },
+    {
+      "<leader>un",
+      function()
+        Snacks.notifier.hide()
+      end,
+      desc = "Dismiss All Notifications",
+    },
     -- picker
-    { "<leader>,",       function() Snacks.picker.buffers() end,                                   desc = "Buffers" },
-    { "<leader>/",       function() Snacks.picker.grep({ cwd = root() }) end,                      desc = "Grep (Root Dir)" },
-    { "<leader>:",       function() Snacks.picker.command_history() end,                           desc = "Command History" },
-    { "<leader><space>", function() Snacks.picker.files({ cwd = root() }) end,                     desc = "Find Files (Root Dir)" },
-    -- find
-    { "<leader>fb",      function() Snacks.picker.buffers() end,                                   desc = "Buffers" },
-    { "<leader>fB",      function() Snacks.picker.buffers({ hidden = true, nofile = true }) end,   desc = "Buffers (all)" },
-    { "<leader>fc",      function() Snacks.picker.files({ cwd = require("utils.config_dir")() }) end, desc = "Find Config File" },
-    { "<leader>ff",      function() Snacks.picker.files({ cwd = root() }) end,                     desc = "Find Files (Root Dir)" },
-    { "<leader>fF",      function() Snacks.picker.files() end,                                     desc = "Find Files (cwd)" },
-    { "<leader>fg",      function() Snacks.picker.git_files() end,                                 desc = "Find Files (git-files)" },
-    { "<leader>fr",      function() Snacks.picker.recent() end,                                    desc = "Recent" },
-    { "<leader>fR",      function() Snacks.picker.recent({ filter = { cwd = true } }) end,         desc = "Recent (cwd)" },
-    { "<leader>fp",      function() Snacks.picker.projects() end,                                  desc = "Projects" },
-    { "<leader>fh",      function() Snacks.picker.help() end,                                      desc = "Help Pages" },
-    { "<leader>fx",      function() Snacks.picker.diagnostics_buffer() end,                        desc = "Diagnostics (file)" },
-    { "<leader>fX",      function() Snacks.picker.diagnostics() end,                               desc = "Diagnostics (project)" },
-    -- git
-    { "<leader>gd",      function() Snacks.picker.git_diff() end,                                  desc = "Git Diff (hunks)" },
-    { "<leader>gD",      function() Snacks.picker.git_diff({ base = "origin", group = true }) end, desc = "Git Diff (origin)" },
-    { "<leader>gs",      function() Snacks.picker.git_status() end,                                desc = "Git Status" },
-    { "<leader>gS",      function() Snacks.picker.git_stash() end,                                 desc = "Git Stash" },
-    { "<leader>gi",      function() Snacks.picker.gh_issue() end,                                  desc = "GitHub Issues (open)" },
-    { "<leader>gI",      function() Snacks.picker.gh_issue({ state = "all" }) end,                 desc = "GitHub Issues (all)" },
-    { "<leader>gp",      function() Snacks.picker.gh_pr() end,                                     desc = "GitHub Pull Requests (open)" },
-    { "<leader>gP",      function() Snacks.picker.gh_pr({ state = "all" }) end,                    desc = "GitHub Pull Requests (all)" },
-    -- Grep
-    { "<leader>sb",      function() Snacks.picker.lines() end,                                     desc = "Buffer Lines" },
-    { "<leader>sB",      function() Snacks.picker.grep_buffers() end,                              desc = "Grep Open Buffers" },
-    { "<leader>sg",      function() Snacks.picker.grep({ cwd = root() }) end,                      desc = "Grep (Root Dir)" },
-    { "<leader>sG",      function() Snacks.picker.grep() end,                                      desc = "Grep (cwd)" },
-    { "<leader>sp",      function() Snacks.picker.lazy() end,                                      desc = "Search for Plugin Spec" },
-    { "<leader>sw",      function() Snacks.picker.grep_word({ cwd = root() }) end,                 desc = "Visual selection or word (Root Dir)", mode = { "n", "x" } },
-    { "<leader>sW",      function() Snacks.picker.grep_word() end,                                 desc = "Visual selection or word (cwd)",      mode = { "n", "x" } },
-    -- search
-    { '<leader>s"',      function() Snacks.picker.registers() end,                                 desc = "Registers" },
-    { '<leader>s/',      function() Snacks.picker.search_history() end,                            desc = "Search History" },
-    { "<leader>sa",      function() Snacks.picker.autocmds() end,                                  desc = "Autocmds" },
-    { "<leader>sc",      function() Snacks.picker.command_history() end,                           desc = "Command History" },
-    { "<leader>sC",      function() Snacks.picker.commands() end,                                  desc = "Commands" },
-    { "<leader>sd",      function() Snacks.picker.diagnostics() end,                               desc = "Diagnostics" },
-    { "<leader>sD",      function() Snacks.picker.diagnostics_buffer() end,                        desc = "Buffer Diagnostics" },
-    { "<leader>sh",      function() Snacks.picker.help() end,                                      desc = "Help Pages" },
-    { "<leader>sH",      function() Snacks.picker.highlights() end,                                desc = "Highlights" },
-    { "<leader>si",      function() Snacks.picker.icons() end,                                     desc = "Icons" },
-    { "<leader>sj",      function() Snacks.picker.jumps() end,                                     desc = "Jumps" },
-    { "<leader>sk",      function() Snacks.picker.keymaps() end,                                   desc = "Keymaps" },
-    { "<leader>sl",      function() Snacks.picker.loclist() end,                                   desc = "Location List" },
-    { "<leader>sM",      function() Snacks.picker.man() end,                                       desc = "Man Pages" },
-    { "<leader>sm",      function() Snacks.picker.marks() end,                                     desc = "Marks" },
-    { "<leader>sR",      function() Snacks.picker.resume() end,                                    desc = "Resume" },
-    { "<leader>sq",      function() Snacks.picker.qflist() end,                                    desc = "Quickfix List" },
-    { "<leader>su",      function() Snacks.picker.undo() end,                                      desc = "Undotree" },
-    -- ui
-    { "<leader>uC",      function() Snacks.picker.colorschemes() end,                              desc = "Colorschemes" },
+    --   {
+    --     "<leader>,",
+    --     function()
+    --       Snacks.picker.buffers()
+    --     end,
+    --     desc = "Buffers",
+    --   },
+    --   {
+    --     "<leader>/",
+    --     function()
+    --       Snacks.picker.grep({ cwd = root() })
+    --     end,
+    --     desc = "Grep (Root Dir)",
+    --   },
+    --   {
+    --     "<leader>:",
+    --     function()
+    --       Snacks.picker.command_history()
+    --     end,
+    --     desc = "Command History",
+    --   },
+    --   {
+    --     "<leader><space>",
+    --     function()
+    --       Snacks.picker.files({ cwd = root() })
+    --     end,
+    --     desc = "Find Files (Root Dir)",
+    --   },
+    --   -- find
+    --   {
+    --     "<leader>fb",
+    --     function()
+    --       Snacks.picker.buffers()
+    --     end,
+    --     desc = "Buffers",
+    --   },
+    --   {
+    --     "<leader>fB",
+    --     function()
+    --       Snacks.picker.buffers({ hidden = true, nofile = true })
+    --     end,
+    --     desc = "Buffers (all)",
+    --   },
+    --   {
+    --     "<leader>fc",
+    --     function()
+    --       Snacks.picker.files({ cwd = require("utils.config_dir")() })
+    --     end,
+    --     desc = "Find Config File",
+    --   },
+    --   {
+    --     "<leader>ff",
+    --     function()
+    --       Snacks.picker.files({ cwd = root() })
+    --     end,
+    --     desc = "Find Files (Root Dir)",
+    --   },
+    --   {
+    --     "<leader>fF",
+    --     function()
+    --       Snacks.picker.files()
+    --     end,
+    --     desc = "Find Files (cwd)",
+    --   },
+    --   {
+    --     "<leader>fg",
+    --     function()
+    --       Snacks.picker.git_files()
+    --     end,
+    --     desc = "Find Files (git-files)",
+    --   },
+    --   {
+    --     "<leader>fr",
+    --     function()
+    --       Snacks.picker.recent()
+    --     end,
+    --     desc = "Recent",
+    --   },
+    --   {
+    --     "<leader>fR",
+    --     function()
+    --       Snacks.picker.recent({ filter = { cwd = true } })
+    --     end,
+    --     desc = "Recent (cwd)",
+    --   },
+    --   {
+    --     "<leader>fp",
+    --     function()
+    --       Snacks.picker.projects()
+    --     end,
+    --     desc = "Projects",
+    --   },
+    --   {
+    --     "<leader>fh",
+    --     function()
+    --       Snacks.picker.help()
+    --     end,
+    --     desc = "Help Pages",
+    --   },
+    --   {
+    --     "<leader>fx",
+    --     function()
+    --       Snacks.picker.diagnostics_buffer()
+    --     end,
+    --     desc = "Diagnostics (file)",
+    --   },
+    --   {
+    --     "<leader>fX",
+    --     function()
+    --       Snacks.picker.diagnostics()
+    --     end,
+    --     desc = "Diagnostics (project)",
+    --   },
+    --   -- git
+    --   {
+    --     "<leader>gd",
+    --     function()
+    --       Snacks.picker.git_diff()
+    --     end,
+    --     desc = "Git Diff (hunks)",
+    --   },
+    --   {
+    --     "<leader>gD",
+    --     function()
+    --       Snacks.picker.git_diff({ base = "origin", group = true })
+    --     end,
+    --     desc = "Git Diff (origin)",
+    --   },
+    --   {
+    --     "<leader>gs",
+    --     function()
+    --       Snacks.picker.git_status()
+    --     end,
+    --     desc = "Git Status",
+    --   },
+    --   {
+    --     "<leader>gS",
+    --     function()
+    --       Snacks.picker.git_stash()
+    --     end,
+    --     desc = "Git Stash",
+    --   },
+    --   {
+    --     "<leader>gi",
+    --     function()
+    --       Snacks.picker.gh_issue()
+    --     end,
+    --     desc = "GitHub Issues (open)",
+    --   },
+    --   {
+    --     "<leader>gI",
+    --     function()
+    --       Snacks.picker.gh_issue({ state = "all" })
+    --     end,
+    --     desc = "GitHub Issues (all)",
+    --   },
+    --   {
+    --     "<leader>gp",
+    --     function()
+    --       Snacks.picker.gh_pr()
+    --     end,
+    --     desc = "GitHub Pull Requests (open)",
+    --   },
+    --   {
+    --     "<leader>gP",
+    --     function()
+    --       Snacks.picker.gh_pr({ state = "all" })
+    --     end,
+    --     desc = "GitHub Pull Requests (all)",
+    --   },
+    --   -- Grep
+    --   {
+    --     "<leader>sb",
+    --     function()
+    --       Snacks.picker.lines()
+    --     end,
+    --     desc = "Buffer Lines",
+    --   },
+    --   {
+    --     "<leader>sB",
+    --     function()
+    --       Snacks.picker.grep_buffers()
+    --     end,
+    --     desc = "Grep Open Buffers",
+    --   },
+    --   {
+    --     "<leader>sg",
+    --     function()
+    --       Snacks.picker.grep({ cwd = root() })
+    --     end,
+    --     desc = "Grep (Root Dir)",
+    --   },
+    --   {
+    --     "<leader>sG",
+    --     function()
+    --       Snacks.picker.grep()
+    --     end,
+    --     desc = "Grep (cwd)",
+    --   },
+    --   {
+    --     "<leader>sp",
+    --     function()
+    --       Snacks.picker.lazy()
+    --     end,
+    --     desc = "Search for Plugin Spec",
+    --   },
+    --   {
+    --     "<leader>sw",
+    --     function()
+    --       Snacks.picker.grep_word({ cwd = root() })
+    --     end,
+    --     desc = "Visual selection or word (Root Dir)",
+    --     mode = { "n", "x" },
+    --   },
+    --   {
+    --     "<leader>sW",
+    --     function()
+    --       Snacks.picker.grep_word()
+    --     end,
+    --     desc = "Visual selection or word (cwd)",
+    --     mode = { "n", "x" },
+    --   },
+    --   -- search
+    --   {
+    --     '<leader>s"',
+    --     function()
+    --       Snacks.picker.registers()
+    --     end,
+    --     desc = "Registers",
+    --   },
+    --   {
+    --     "<leader>s/",
+    --     function()
+    --       Snacks.picker.search_history()
+    --     end,
+    --     desc = "Search History",
+    --   },
+    --   {
+    --     "<leader>sa",
+    --     function()
+    --       Snacks.picker.autocmds()
+    --     end,
+    --     desc = "Autocmds",
+    --   },
+    --   {
+    --     "<leader>sc",
+    --     function()
+    --       Snacks.picker.command_history()
+    --     end,
+    --     desc = "Command History",
+    --   },
+    --   {
+    --     "<leader>sC",
+    --     function()
+    --       Snacks.picker.commands()
+    --     end,
+    --     desc = "Commands",
+    --   },
+    --   {
+    --     "<leader>sd",
+    --     function()
+    --       Snacks.picker.diagnostics()
+    --     end,
+    --     desc = "Diagnostics",
+    --   },
+    --   {
+    --     "<leader>sD",
+    --     function()
+    --       Snacks.picker.diagnostics_buffer()
+    --     end,
+    --     desc = "Buffer Diagnostics",
+    --   },
+    --   {
+    --     "<leader>sh",
+    --     function()
+    --       Snacks.picker.help()
+    --     end,
+    --     desc = "Help Pages",
+    --   },
+    --   {
+    --     "<leader>sH",
+    --     function()
+    --       Snacks.picker.highlights()
+    --     end,
+    --     desc = "Highlights",
+    --   },
+    --   {
+    --     "<leader>si",
+    --     function()
+    --       Snacks.picker.icons()
+    --     end,
+    --     desc = "Icons",
+    --   },
+    --   {
+    --     "<leader>sj",
+    --     function()
+    --       Snacks.picker.jumps()
+    --     end,
+    --     desc = "Jumps",
+    --   },
+    --   {
+    --     "<leader>sk",
+    --     function()
+    --       Snacks.picker.keymaps()
+    --     end,
+    --     desc = "Keymaps",
+    --   },
+    --   {
+    --     "<leader>sl",
+    --     function()
+    --       Snacks.picker.loclist()
+    --     end,
+    --     desc = "Location List",
+    --   },
+    --   {
+    --     "<leader>sM",
+    --     function()
+    --       Snacks.picker.man()
+    --     end,
+    --     desc = "Man Pages",
+    --   },
+    --   {
+    --     "<leader>sm",
+    --     function()
+    --       Snacks.picker.marks()
+    --     end,
+    --     desc = "Marks",
+    --   },
+    --   {
+    --     "<leader>sR",
+    --     function()
+    --       Snacks.picker.resume()
+    --     end,
+    --     desc = "Resume",
+    --   },
+    --   {
+    --     "<leader>sq",
+    --     function()
+    --       Snacks.picker.qflist()
+    --     end,
+    --     desc = "Quickfix List",
+    --   },
+    --   {
+    --     "<leader>su",
+    --     function()
+    --       Snacks.picker.undo()
+    --     end,
+    --     desc = "Undotree",
+    --   },
+    --   -- ui
+    --   {
+    --     "<leader>uC",
+    --     function()
+    --       Snacks.picker.colorschemes()
+    --     end,
+    --     desc = "Colorschemes",
+    --   },
   },
 }

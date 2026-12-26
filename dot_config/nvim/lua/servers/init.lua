@@ -8,7 +8,6 @@ require("servers.pyright")(capabilities) -- Python
 require("servers.ts_ls")(capabilities) -- TypeScript / JavaScript / React
 require("servers.vue_ls")(capabilities) -- Vue
 require("servers.svelte")(capabilities) -- Svelte
-require("servers.r_language_server")(capabilities) -- R
 require("servers.ruby_lsp")(capabilities) -- Ruby
 require("servers.clangd")(capabilities) -- C / C++
 require("servers.bashls")(capabilities) -- Bash
@@ -22,12 +21,15 @@ require("servers.jsonls")(capabilities) -- JSON
 require("servers.yamlls")(capabilities) -- YAML
 require("servers.tombi")(capabilities) -- TOML
 require("servers.dockerls")(capabilities) -- Docker
+require("servers.nil_ls")(capabilities) -- Nix
+require("servers.qmlls")(capabilities) -- QML
 -- Rust: rust-analyzer is started by rustaceanvim (plugins/debug/rustaceanvim.lua)
 
 -- Linters & Formatters
 require("servers.efm-langserver")(capabilities)
 
 vim.lsp.enable({
+  "qmlls",
   "lua_ls",
   "gopls",
   "templ",
@@ -35,7 +37,6 @@ vim.lsp.enable({
   "ts_ls",
   "vue_ls",
   "svelte",
-  "r_language_server",
   "ruby_lsp",
   "clangd",
   "bashls",
@@ -50,4 +51,5 @@ vim.lsp.enable({
   "tombi",
   "dockerls",
   "efm",
+  "nil_ls",
 })

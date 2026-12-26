@@ -43,7 +43,9 @@ vim.api.nvim_create_autocmd("BufWritePre", {
     end
 
     -- remove spaces at the end of lines (only when format-on-save is on)
-    require("mini.trailspace").trim()
+    local view = vim.fn.winsaveview()
+    vim.cmd([[silent keeppatterns %s/\s\+$//e]])
+    vim.fn.winrestview(view)
 
     -- not async: wait for formatting to finish before the file is written
     format.format(args.buf)

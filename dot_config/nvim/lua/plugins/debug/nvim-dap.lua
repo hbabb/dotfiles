@@ -9,7 +9,8 @@
 
 ---@param config {type?:string, args?:string[]|fun():string[]?}
 local function get_args(config)
-  local args = type(config.args) == "function" and (config.args() or {}) or config.args or {} --[[@as string[] | string ]]
+  --[[@as string[] | string ]]
+  local args = type(config.args) == "function" and (config.args() or {}) or config.args or {}
   local args_str = type(args) == "table" and table.concat(args, " ") or args --[[@as string]]
 
   config = vim.deepcopy(config)
@@ -22,14 +23,110 @@ local function get_args(config)
 end
 
 return {
-  "mfussenegger/nvim-dap",
+  url = "https://codeberg.org/mfussenegger/nvim-dap.git",
+  name = "nvim-dap",
+
   dependencies = {
     -- shows variable values next to the code while debugging
     { "theHamsta/nvim-dap-virtual-text", opts = {} },
   },
+
+  config = function()
+    local dap = require("dap")
+
+    -- JavaScript / TypeScript debugger
+    for _, adapter in ipairs({ "pwa-node", "pwa-chrome" }) do
+      dap.adapters[adapter] = {
+        type = "server",
+        host = "127.0.0.1",
+        port = "${port}",
+        executable = {
+          command = "js-debug-adapter",
+          args = { "${port}" },
+        },
+      }
+    end
+
+    -- JavaScript / TypeScript / frontend frameworks
+    for _, language in ipairs({
+      "javascript",
+      "javascriptreact",
+      "typescript",
+      "typescriptreact",
+      "vue",
+      "svelte",
+    }) do
+      dap.configurations[language] = {
+        {
+          name = "Launch Node.js File",
+          type = "pwa-node",
+          request = "launch",
+          program = "${file}",
+          cwd = "${workspaceFolder}",
+          sourceMaps = true,
+        },
+        {
+          name = "Attach to Node.js",
+          type = "pwa-node",
+          request = "attach",
+          port = 9229,
+          cwd = "${workspaceFolder}",
+          sourceMaps = true,
+        },
+        {
+          name = "Debug Web Application",
+          type = "pwa-chrome",
+          request = "launch",
+          runtimeExecutable = vim.fn.exepath("brave-origin"),
+          url = function()
+            return vim.fn.input("Application URL:", "http://localhost:5173")
+          end,
+          webRoot = "${workspaceFolder}",
+          sourceMaps = true,
+          userDataDir = true,
+        },
+      }
+    end
+
+    -- C / C++ debugger
+    dap.adapters.codelldb = {
+      type = "server",
+      host = "127.0.0.1",
+      port = "${port}",
+      executable = {
+        command = "codelldb",
+        args = { "--port", "${port}" },
+      },
+    }
+
+    dap.configurations.cpp = {
+      {
+        name = "Launch Executable",
+        type = "codelldb",
+        request = "launch",
+        program = function()
+          return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/", "file")
+        end,
+        cwd = "${workspaceFolder}",
+        stopOnEntry = false,
+      },
+      {
+        name = "Attach to Process",
+        type = "codelldb",
+        request = "attach",
+        pid = require("dap.utils").pick_process,
+      },
+    }
+
+    dap.configurations.c = vim.deepcopy(dap.configurations.cpp)
+  end,
+
   -- stylua: ignore
   keys = {
-    { "<leader>dB", function() require("dap").set_breakpoint(vim.fn.input('Breakpoint condition: ')) end, desc = "Breakpoint Condition" },
+    {
+      "<leader>dB",
+      function() require("dap").set_breakpoint(vim.fn.input('Breakpoint condition: '))
+      end, desc = "Breakpoint Condition" },
     { "<leader>db", function() require("dap").toggle_breakpoint() end, desc = "Toggle Breakpoint" },
     { "<leader>dc", function() require("dap").continue() end, desc = "Run/Continue" },
     { "<leader>da", function() require("dap").continue({ before = get_args }) end, desc = "Run with Args" },

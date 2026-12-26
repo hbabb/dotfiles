@@ -118,4 +118,10 @@ vim.opt.foldlevel = 99                               -- Keep all folds open by d
 vim.opt.splitbelow = true                            -- Horizontal splits open below
 vim.opt.splitright = true                            -- Vertical splits open to the right
 
+-- Highlight whitespace
+vim.opt.list = true
+vim.opt.listchars = {
+  tab = "  ",
+  trail = "·",
+}
 -- stylua: ignore end

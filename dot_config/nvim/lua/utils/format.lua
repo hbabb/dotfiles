@@ -9,10 +9,9 @@ local M = {}
 
 -- These file types format through their own language server instead of efm:
 M.lsp_formatters = {
+  nix = "nil_ls",
   toml = "tombi", -- efm has no tombi entry
   templ = "templ", -- the templ language server runs `templ fmt`
-  r = "r_language_server", -- formats with the styler R package
-  rmd = "r_language_server",
   ruby = "ruby_lsp", -- formats with RuboCop
   rust = "rust-analyzer", -- formats with rustfmt (started by rustaceanvim)
 }

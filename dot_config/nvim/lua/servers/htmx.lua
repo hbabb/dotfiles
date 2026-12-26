@@ -10,5 +10,19 @@
 return function(capabilities)
   vim.lsp.config("htmx", {
     capabilities = capabilities,
+    filetypes = {
+      "html",
+      "htmldjango",
+      "templ",
+      "javascript",
+      "javascriptreact",
+      "typescript",
+      "typescriptreact",
+      "vue",
+      "svelte",
+      "php",
+      "eruby",
+      "markdown",
+    },
   })
 end

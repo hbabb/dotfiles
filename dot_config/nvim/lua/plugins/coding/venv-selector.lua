@@ -13,7 +13,7 @@ return {
   keys = { { "<leader>cv", "<cmd>VenvSelect<cr>", desc = "Select VirtualEnv", ft = "python" } },
   opts = {
     options = {
-      picker = "snacks",
+      picker = "telescope",
       notify_user_on_venv_activation = true,
       override_notify = false,
     },

@@ -15,7 +15,6 @@ return {
       -- each entry: load this plugin's code when one of these words appears in the file
       { path = "${3rd}/luv/library", words = { "vim%.uv" } },
       { path = "snacks.nvim", words = { "Snacks" } },
-      { path = "mini.trailspace", words = { "MiniTrailspace" } },
       { path = "bufferline.nvim", words = { "nvim_bufferline" } },
       { path = "nvim-lspconfig", words = { "lspconfig.settings" } },
     },

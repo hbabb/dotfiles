@@ -40,6 +40,32 @@ return {
 
     -- show function parameters while typing arguments
     signature = { enabled = true },
+
+    sources = {
+      default = {
+        "lsp",
+        "path",
+        "snippets",
+        "buffer",
+      },
+
+      per_filetype = {
+        sql = {
+          "dadbod",
+          "lsp",
+          "path",
+          "snippets",
+          "buffer",
+        },
+      },
+
+      providers = {
+        dadbod = {
+          name = "Dadbod",
+          module = "vim_dadbod_acompletion.blink",
+        },
+      },
+    },
   },
   config = function(_, opts)
     require("blink.cmp").setup(opts)

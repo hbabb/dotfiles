@@ -14,8 +14,21 @@ return {
   dependencies = {
     "nvim-neotest/nvim-nio",
     "nvim-lua/plenary.nvim",
+
+    -- Golang
     { "fredrikaverpil/neotest-golang", version = "*" }, -- Go; tracks releases, as its docs recommend
+
+    -- Python
     "nvim-neotest/neotest-python", -- Python; finds the project's .venv on its own
+
+    -- Rust
+    "mrcjkb/rustaceanvim",
+
+    -- JavaSript / TypeScript
+    "marilari88/neotest-vitest",
+
+    -- Ruby
+    "olimorris/neotest-rspec",
   },
   opts = {
     status = { virtual_text = true },
@@ -27,27 +40,28 @@ return {
     },
   },
   config = function(_, opts)
-    -- Keep test failure messages on one line
-    local neotest_ns = vim.api.nvim_create_namespace("neotest")
-    vim.diagnostic.config({
-      virtual_text = {
-        format = function(diagnostic)
-          return (
-            diagnostic.message:gsub("\n", " "):gsub("\t", " "):gsub("%s+", " "):gsub("^%s+", "")
-          )
-        end,
-      },
-    }, neotest_ns)
-
     opts.adapters = {
+      -- Golang
       require("neotest-golang")({
-        -- gotestsum (installed by Mason) gives cleaner output; plain go test if it's missing
         runner = vim.fn.executable("gotestsum") == 1 and "gotestsum" or "go",
       }),
+
+      -- Python
       require("neotest-python"),
+
+      -- Rust
+      require("rustaceanvim.neotest"),
+
+      -- JavaScript / TypeScript
+      require("neotest-vitest"),
+
+      -- Ruby
+      require("neotest-rspec"),
     }
+
     require("neotest").setup(opts)
   end,
+
   -- stylua: ignore
   keys = {
     { "<leader>t", "", desc = "+test" },

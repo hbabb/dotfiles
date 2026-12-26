@@ -12,7 +12,7 @@ return {
   cmd = "LivePreview", -- loads the first time you run :LivePreview
   config = function()
     require("livepreview.config").set({
-      picker = "snacks.picker", -- used by :LivePreview pick
+      picker = "telescope", -- used by :LivePreview pick
     })
   end,
 }

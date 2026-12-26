@@ -11,5 +11,22 @@
 return function(capabilities)
   vim.lsp.config("tailwindcss", {
     capabilities = capabilities,
+    filetypes = {
+      "html",
+      "htmldjango",
+      "templ",
+      "css",
+      "scss",
+      "sass",
+      "less",
+      "javascript",
+      "javascriptreact",
+      "typescript",
+      "typescriptreact",
+      "vue",
+      "svelte",
+      "php",
+      "eruby",
+    },
   })
 end
